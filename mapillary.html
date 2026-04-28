@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>WebSIG + Mapillary</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+    #map {
+      flex: 1;
+    }
+    #mly {
+      flex: 1;
+      border-left: 1px solid #ccc;
+    }
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 1000;
+      background: white;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 13px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="map"></div>
+    <div id="mly"></div>
+  </div>
+  <div id="info">
+    Clic sur la carte → charge l’image Mapillary la plus proche.
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <!-- Mapillary JS -->
+  <script src="https://unpkg.com/@mapillary/js@4.0.0/dist/mapillary.min.js"></script>
+
+  <script>
+    // ===============================
+    // CONFIG
+    // ===============================
+    const MAPILLARY_TOKEN = "MLY|TON_NOUVEAU_TOKEN_ICI"; // mets ton token ici
+    const DEFAULT_CENTER = [44.8378, -0.5792]; // Bordeaux
+    const DEFAULT_ZOOM = 13;
+
+    // ===============================
+    // CARTE LEAFLET
+    // ===============================
+    const map = L.map("map").setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    let clickMarker = null;
+
+    // ===============================
+    // VIEWER MAPILLARY
+    // ===============================
+    let viewer = new mapillary.Viewer({
+      container: "mly",
+      accessToken: MAPILLARY_TOKEN,
+      imageId: "605913046924497" // image de test
+    });
+
+    // ===============================
+    // FONCTION : récupérer l'image la plus proche
+    // ===============================
+    async function getClosestImage(lat, lon) {
+      const url =
+        `https://graph.mapillary.com/images?` +
+        `access_token=${MAPILLARY_TOKEN}` +
+        `&fields=id` +
+        `&closeto=${lon},${lat}` +
+        `&limit=1`;
+
+      try {
+        const res = await fetch(url);
+        const json = await res.json();
+
+        if (!json.data || json.data.length === 0) {
+          alert("Aucune image Mapillary trouvée à proximité.");
+          return;
+        }
+
+        const id = json.data[0].id;
+        viewer.moveTo(id);
+      } catch (err) {
+        console.error("Erreur Mapillary :", err);
+        alert("Erreur lors de l'appel à l'API Mapillary (voir console).");
+      }
+    }
+
+    // ===============================
+    // CLIC SUR LA CARTE
+    // ===============================
+    map.on("click", (e) => {
+      const { lat, lng } = e.latlng;
+
+      if (clickMarker) {
+        clickMarker.setLatLng(e.latlng);
+      } else {
+        clickMarker = L.marker(e.latlng).addTo(map);
+      }
+
+      getClosestImage(lat, lng);
+    });
+  </script>
+</body>
+</html>
