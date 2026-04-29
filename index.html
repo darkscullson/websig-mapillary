@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Viewer Mapillary</title>
+
+  <!-- Mapillary JS -->
+  <script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
+  <link
+    href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+
+    #mly {
+      width: 100vw;
+      height: 100vh;
+      background: #f2f2f2;
+    }
+
+    #message {
+      position: absolute;
+      z-index: 10;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.92);
+      border-radius: 8px;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="message"></div>
+  <div id="mly"></div>
+
+  <script>
+    // ===============================
+    // CONFIGURATION
+    // ===============================
+    const MAPILLARY_TOKEN = "MLY|27252688957660884|61614a4fcb7b6681d405203a8c69aab9";
+
+    const params = new URLSearchParams(window.location.search);
+
+    const lat = parseFloat(params.get("lat"));
+    const lon = parseFloat(params.get("lon"));
+
+    const message = document.getElementById("message");
+
+    function showMessage(text) {
+      message.innerText = text;
+      message.style.display = "block";
+    }
+
+    function hideMessage() {
+      message.style.display = "none";
+    }
+
+    // ===============================
+    // VÉRIFICATION DES COORDONNÉES
+    // ===============================
+    if (isNaN(lat) || isNaN(lon)) {
+      showMessage("Aucune coordonnée reçue depuis Experience Builder.");
+      throw new Error("Coordonnées manquantes : lat/lon");
+    }
+
+    // ===============================
+    // INITIALISATION MAPILLARY
+    // ===============================
+    const { Viewer } = mapillary;
+
+    const viewer = new Viewer({
+      container: "mly",
+      accessToken: MAPILLARY_TOKEN
+    });
+
+    // ===============================
+    // RECHERCHE IMAGE LA PLUS PROCHE
+    // ===============================
+    async function getClosestImage(lat, lon) {
+      showMessage("Recherche d’une image Mapillary à proximité...");
+
+      const url =
+        "https://graph.mapillary.com/images" +
+        "?access_token=" + MAPILLARY_TOKEN +
+        "&fields=id,computed_geometry" +
+        "&closeto=" + lon + "," + lat +
+        "&limit=1";
+
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+
+        console.log("Réponse Mapillary :", data);
+
+        if (!data.data || data.data.length === 0) {
+          showMessage("Aucune image Mapillary trouvée à proximité de ce point.");
+          return;
+        }
+
+        const imageId = data.data[0].id;
+
+        await viewer.moveTo(imageId);
+
+        hideMessage();
+
+      } catch (error) {
+        console.error("Erreur Mapillary :", error);
+        showMessage("Erreur lors du chargement de Mapillary.");
+      }
+    }
+
+    getClosestImage(lat, lon);
+  </script>
+</body>
+</html>
